@@ -1,0 +1,327 @@
+import tkinter as tk # for GUI
+import random    # for generating random values
+import pandas as pd  # for saving scores, reading leaderboard
+import numpy as np   # for average, maximum scores
+import matplotlib.pyplot as plt # line graph, bar graph, pie chart
+import os # interacting with file
+
+file_name = "data.csv"
+
+# ---------------- DATA ----------------
+questions = [
+    {"q": "Capital of India?", "options": ["Delhi", "Mumbai", "Kolkata"], "ans": "Delhi", "level": "Easy"},
+    {"q": "5 + 7 = ?", "options": ["10", "12", "14"], "ans": "12", "level": "Easy"},
+    {"q": "Sun is a?", "options": ["Planet", "Star", "Moon"], "ans": "Star", "level": "Easy"},
+    {"q": "2 * 6 = ?", "options": ["10", "12", "14"], "ans": "12", "level": "Easy"},
+
+    {"q": "Largest planet?", "options": ["Earth", "Jupiter", "Mars"], "ans": "Jupiter", "level": "Medium"},
+    {"q": "Binary of 2?", "options": ["10", "01", "11"], "ans": "10", "level": "Medium"},
+    {"q": "CPU stands for?", "options": ["Central Processing Unit", "Computer Power Unit", "Central Program Unit"], "ans": "Central Processing Unit", "level": "Medium"},
+    {"q": "HTML is used for?", "options": ["Styling", "Structure", "Programming"], "ans": "Structure", "level": "Medium"},
+
+    {"q": "FIFO uses?", "options": ["Stack", "Queue", "Tree"], "ans": "Queue", "level": "Hard"},
+    {"q": "AI language?", "options": ["Python", "HTML", "CSS"], "ans": "Python", "level": "Hard"},
+    {"q": "Which data structure uses LIFO?", "options": ["Queue", "Stack", "Array"], "ans": "Stack", "level": "Hard"},
+    {"q": "Which is not a data structure?", "options": ["Array", "Queue", "Compiler"], "ans": "Compiler", "level": "Hard"},
+]
+
+riddles = [
+    ("I have keys but no locks", "keyboard"),
+    ("What gets wetter as it dries?", "towel"),
+    ("What has one eye but cannot see?", "needle"),
+    ("I speak without a mouth and hear without ears", "echo"),
+    ("The more you take, the more you leave behind", "footsteps"),
+]
+
+jokes = [
+    "Why do programmers prefer dark mode? Because light attracts bugs!",
+    "Why do Java developers wear glasses? Because they don’t C#!",
+    "Why did the computer go to therapy? It had too many bytes!",
+    "Why was the math book sad? Too many problems.",
+]
+
+facts = [
+    "Python is named after Monty Python!",
+    "The first computer bug was a moth.",
+    "RAM stands for Random Access Memory.",
+    "The first website is still online.",
+]
+
+# ---------------- APP ----------------
+class App:
+
+    def __init__(self, root):  # "__init__" a constructor , automatically called when an object is created
+        self.root = root       # self refers to the current object of the class  
+        self.root.title("Smart Quiz ChatBot")
+        self.root.attributes("-fullscreen", True)
+
+        self.bg = "#1e1e2f"          # background
+        self.root.configure(bg=self.bg)   # apply it
+
+        self.user = ""      # stores user name
+        self.score = 0      # keeps track of score  
+        self.q_index = 0     # which question no. you are on   
+        self.time_left = 10   # timer for each question
+        self.timer_id = None   #used to control timer, none cause currently on timer is running.
+
+        self.home()  # start the app from the main menu
+
+    # ---------------- CLEAR ----------------
+    def clear(self): # Before showing a new screen, remove everything from the old screen
+        if self.timer_id:
+            self.root.after_cancel(self.timer_id)
+            self.timer_id = None
+        for w in self.root.winfo_children(): #get all UI elements on screen
+            w.destroy()  # remove each element
+
+    # ---------------- BUTTON STYLE ----------------
+    def create_card(self, parent, text, command, color, row, col, colspan=1):
+        frame = tk.Frame(parent, bg="#2a2a40", bd=2, relief="ridge")
+        frame.grid(row=row, column=col, columnspan=colspan, padx=15, pady=15)   #columnspan is used in grid layout to make a widget span across multiple columns
+
+        btn = tk.Button(frame, text=text,
+                        font=("Arial", 13, "bold"),
+                        bg=color, fg="white",
+                        width=18, height=3,
+                        relief="flat",
+                        command=command)
+        btn.pack(padx=10, pady=10)    # direction in x & y plane
+
+        btn.bind("<Enter>", lambda e: btn.config(bg="white", fg=color))  # When mouse comes → button changes
+
+        btn.bind("<Leave>", lambda e: btn.config(bg=color, fg="white"))  # When mouse leaves → button returns
+
+    # ---------------- POPUP ----------------
+    def popup(self, text, title="Info", color="#4CAF50"):  #It creates a popup window (message box)
+        win = tk.Toplevel(self.root)      #Creates a new window on top of main window
+        win.geometry("420x280")
+        win.configure(bg=self.bg)
+
+        tk.Label(win, text=title,
+                 font=("Arial", 18, "bold"),
+                 fg=color, bg=self.bg).pack(pady=(15, 5))    # Displays heading
+
+        tk.Frame(win, bg=color, height=2, width=300).pack(pady=5)
+
+        tk.Label(win, text=text,
+                 font=("Arial", 14),
+                 fg="white", bg=self.bg,
+                 wraplength=340, justify="center").pack(pady=20)
+
+        tk.Button(win, text="OK",
+                  font=("Arial", 12, "bold"),
+                  bg=color, fg="white",
+                  command=win.destroy).pack()
+
+    # ---------------- HOME ----------------
+    def home(self):
+        self.clear()
+
+        tk.Label(self.root, text="Smart Quiz ChatBot 🤖",
+                 font=("Arial", 32, "bold"),
+                 fg="white", bg=self.bg).pack(pady=20)
+
+        frame = tk.Frame(self.root, bg="#2a2a40")
+        frame.pack(pady=20)
+
+        tk.Label(frame, text="Enter your name",
+                 fg="white", bg="#2a2a40").pack()
+
+        self.entry = tk.Entry(frame, font=("Arial", 14))
+        self.entry.pack(pady=10)
+
+        grid = tk.Frame(self.root, bg=self.bg)
+        grid.pack()
+
+        self.create_card(grid, "Start Quiz", self.select_level, "#4CAF50", 0, 0, 2)
+        self.create_card(grid, "Riddle", self.show_riddle, "#9C27B0", 1, 0)
+        self.create_card(grid, "Joke", self.show_joke, "#FF9800", 1, 1)
+        self.create_card(grid, "Fun Fact", self.show_fact, "#03A9F4", 2, 0)
+        self.create_card(grid, "Leaderboard", self.show_leaderboard, "#E91E63", 2, 1)
+        self.create_card(grid, "Stats", self.show_stats, "#795548", 3, 0, 2)
+        self.create_card(grid, "Exit", self.root.destroy, "#F44336", 4, 0, 2)
+
+    # ---------------- LEVEL ----------------
+    def select_level(self):
+        name = self.entry.get().strip()
+        if not name:
+            self.popup("Enter your name first!", "Error", "#F44336")
+            return
+
+        self.user = name
+        self.clear()
+
+        tk.Label(self.root, text="Select Difficulty",
+                 font=("Arial", 26, "bold"),
+                 fg="white", bg=self.bg).pack(pady=40)
+
+        frame = tk.Frame(self.root, bg=self.bg)
+        frame.pack()
+
+        self.create_card(frame, "Easy 🔥", lambda: self.start_quiz("Easy"), "#4CAF50", 0, 0)
+        self.create_card(frame, "Medium ⚡", lambda: self.start_quiz("Medium"), "#FFC107", 0, 1)
+        self.create_card(frame, "Hard 💀", lambda: self.start_quiz("Hard"), "#F44336", 1, 0)
+
+    # ---------------- QUIZ ----------------
+    def start_quiz(self, level):
+        self.score = 0
+        self.q_index = 0
+        filtered = [q for q in questions if q["level"] == level]
+        self.selected = random.sample(filtered, 3)
+        self.show_question()
+
+    def show_question(self):
+        if self.q_index >= len(self.selected):
+            self.finish()
+            return
+
+        self.clear()
+
+        #  TIMER
+        self.time_left = 10
+        timer_label = tk.Label(self.root,
+                               text="Time: 10",
+                               font=("Arial", 28, "bold"),
+                               fg="#FF3B3B",
+                               bg=self.bg)
+        timer_label.pack(pady=10)
+
+        def countdown():
+            if self.time_left > 0:
+                color = "#FF3B3B" if self.time_left <= 5 else "#00FFAA"
+                timer_label.config(text=f"Time: {self.time_left}", fg=color)
+                self.time_left -= 1
+                self.timer_id = self.root.after(1000, countdown)
+            else:
+                self.q_index += 1
+                self.show_question()
+
+        countdown()
+
+        #  PLAYER NAME (UPDATED)
+        tk.Label(self.root,
+                 text=f"👤 Player: {self.user}",
+                 font=("Arial", 20, "bold"),
+                 fg="#00E5FF",
+                 bg=self.bg).pack(pady=5)
+
+        q = self.selected[self.q_index]
+
+        tk.Label(self.root, text=q["q"],
+                 font=("Arial", 20),
+                 fg="white", bg=self.bg).pack(pady=20)
+
+        frame = tk.Frame(self.root, bg=self.bg)
+        frame.pack()
+
+        for i, opt in enumerate(q["options"]):
+            self.create_card(frame, opt,
+                             lambda o=opt: self.check(o),
+                             "#607D8B", i // 2, i % 2)
+
+    def check(self, ans):
+        correct = self.selected[self.q_index]["ans"]
+
+        if ans == correct:
+            self.score += 1
+            self.popup("Correct ✅", "Result", "#4CAF50")
+        else:
+            self.popup(f"Wrong ❌\nAnswer: {correct}", "Result", "#F44336")
+
+        self.q_index += 1
+        self.show_question()
+
+    def finish(self):
+        percent = (self.score / len(self.selected)) * 100
+
+        data = pd.DataFrame([[self.user, self.score, percent]],
+                            columns=["Name", "Score", "Percentage"])
+
+        if os.path.exists(file_name):
+            data.to_csv(file_name, mode="a", header=False, index=False)
+        else:
+            data.to_csv(file_name, index=False)
+
+        self.clear()
+
+        tk.Label(self.root,
+                 text=f"Score: {self.score}/3\n{percent:.2f}%",
+                 font=("Arial", 20),
+                 fg="white", bg=self.bg).pack(pady=40)
+
+        tk.Button(self.root, text="Back", command=self.home).pack()
+
+    # ---------------- EXTRA ----------------
+    def show_riddle(self):
+        riddle, answer = random.choice(riddles)
+
+        win = tk.Toplevel(self.root)
+        win.geometry("400x300")
+        win.configure(bg=self.bg)
+
+        tk.Label(win, text="Riddle 🧩",
+                 font=("Arial", 18, "bold"),
+                 fg="#9C27B0", bg=self.bg).pack(pady=10)
+
+        tk.Label(win, text=riddle,
+                 font=("Arial", 14),
+                 fg="white", bg=self.bg).pack(pady=15)
+
+        entry = tk.Entry(win)
+        entry.pack(pady=10)
+
+        result = tk.Label(win, text="", fg="white", bg=self.bg)
+        result.pack()
+
+        def check():
+            if entry.get().lower().strip() == answer:
+                result.config(text="Correct 🎉", fg="green")
+            else:
+                result.config(text=f"Wrong ❌\nAnswer: {answer}", fg="red")
+
+        tk.Button(win, text="Submit", command=check).pack(pady=10)
+
+    def show_joke(self):
+        self.popup(random.choice(jokes), "Joke", "#FF9800")
+
+    def show_fact(self):
+        self.popup(random.choice(facts), "Fun Fact", "#03A9F4")
+
+    def show_leaderboard(self):
+        if not os.path.exists(file_name):
+            self.popup("No data yet!", "Leaderboard", "#E91E63")
+            return
+
+        data = pd.read_csv(file_name)
+        top = data.sort_values(by="Score", ascending=False).head(5)
+
+        text = "\n".join([f"{i+1}. {row.Name} - {row.Score}"
+                          for i, row in enumerate(top.itertuples())])
+
+        self.popup(text, "Leaderboard", "#E91E63")
+
+    def show_stats(self):
+        if not os.path.exists(file_name):
+            self.popup("No data!", "Stats", "#795548")
+            return
+
+        data = pd.read_csv(file_name)
+        scores = data["Score"]
+
+        stats = f"Attempts: {len(scores)}\nAverage: {np.mean(scores):.2f}\nMax: {np.max(scores)}"
+        self.popup(stats, "Statistics", "#03A9F4")
+
+        plt.plot(scores)
+        plt.show()
+
+        plt.bar(range(len(scores)), scores)
+        plt.show()
+
+        plt.pie(scores.value_counts(), labels=scores.value_counts().index)
+        plt.show()
+
+
+# ---------------- RUN ----------------
+root = tk.Tk()
+App(root)
+root.mainloop()
